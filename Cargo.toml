@@ -4,7 +4,7 @@ version = "3.4.1"
 edition = "2021"
 description = "Bridge between a Delta Dore Tydom gateway and Home Assistant over MQTT"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/WilliamFriconneau/tydom-mqtt-bridge"
+repository = "https://github.com/WilliamFriconneau/tydombridge"
 
 [dependencies]
 # Async runtime

@@ -1,4 +1,4 @@
-# Tydom MQTT Bridge
+# TydomBridge
 
 A bridge between a **Delta Dore Tydom** gateway (Tyxal+ alarm, covers, lights) and **Home Assistant**, over MQTT. It is a
 single static Rust program and runs as a Home Assistant OS add-on or on any Linux machine.
