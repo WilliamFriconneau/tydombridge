@@ -1,0 +1,74 @@
+[package]
+name = "tydombridge"
+version = "3.4.1"
+edition = "2021"
+description = "Bridge between a Delta Dore Tydom gateway and Home Assistant over MQTT"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/WilliamFriconneau/tydom-mqtt-bridge"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1.40", features = ["rt-multi-thread", "net", "time", "macros", "io-util", "signal", "fs"] }
+
+# WebSockets with TLS - use native-tls for compatibility
+tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
+tokio-native-tls = "0.3"
+
+# TLS configuration for legacy Tydom local connection
+openssl = { version = "0.10", features = ["vendored"] }
+native-tls = "0.2"
+
+# HTTP server for web UI
+axum = "0.7"
+tower = "0.5"
+http = "1.1"
+hyper = { version = "1.0", features = ["full"] }
+http-body-util = "0.1"
+hyper-util = { version = "0.1", features = ["tokio"] }
+
+# HomeKit - removed, using custom implementation
+# hap = { version = "0.1.0-pre.15" }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Time handling
+chrono = "0.4"
+
+# Logging
+log = "0.4"
+env_logger = "0.11"
+
+# Crypto
+md-5 = "0.10"
+rand = "0.8"
+hex = "0.4"
+
+# Config
+dotenv = "0.15"
+
+# MQTT
+rumqttc = "0.24"
+
+# Utilities
+libc = "0.2"
+thiserror = "1.0"
+futures-util = "0.3"
+
+# HTTP parsing for WebSocket messages
+httparse = "1.9"
+tokio-openssl = "0.6.5"
+openssl-sys = "0.9.111"
+
+
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

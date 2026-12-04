@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TydomBridge</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2228;--mute:#6b7480;--line:#dde1e6;--ok:#1f9d55;--bad:#d64545;--warn:#c98a00;--acc:#2f6fdb;--chip:#eef1f5}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f25;--ink:#e6e9ed;--mute:#9aa4af;--line:#2c333b;--ok:#3ccf7e;--bad:#ff6b6b;--warn:#f0b429;--acc:#6ea0ff;--chip:#242a31}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:12px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:0 0 10px}
+.mute{color:var(--mute)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.full{grid-column:1/-1}
+table{width:100%;border-collapse:collapse}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:500}
+tr:last-child td{border-bottom:0}
+.k{color:var(--mute);width:46%}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--chip);margin:1px 3px 1px 0;font-size:12px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.chip.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.chip.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.chip.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.map{overflow-x:auto}
+svg text{font:12px system-ui,sans-serif;fill:var(--ink)}
+svg .sub{fill:var(--mute);font-size:11px}
+svg .node{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .edge{stroke-width:2.5;fill:none}
+.bar{height:8px;border-radius:4px;background:var(--chip);overflow:hidden;min-width:60px}
+.bar>i{display:block;height:100%;background:var(--acc)}
+#err{display:none;color:var(--bad);margin:8px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>TydomBridge</h1>
+  <span class="mute" id="ver"></span>
+  <span class="mute" id="upd"></span>
+</header>
+<div id="err"></div>
+
+<div class="grid">
+  <section class="card full"><h2>Connexions</h2><div class="map" id="map"></div></section>
+  <section class="card full"><h2>Appareils</h2><div id="devices"></div></section>
+  <section class="card"><h2>Passerelle Tydom</h2><div id="gw"></div></section>
+  <section class="card"><h2>Réseau de la passerelle</h2><div id="net"></div></section>
+  <section class="card"><h2>Statistiques</h2><div id="stats"></div></section>
+  <section class="card"><h2>Capacités</h2><div id="caps"></div></section>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dur = s => { s = Math.max(0, s|0); const d = s/86400|0, h = s%86400/3600|0, m = s%3600/60|0;
+  return d ? `${d} j ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
+const rows = list => '<table>' + list.filter(r => r && r[1] !== undefined && r[1] !== null && r[1] !== '')
+  .map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td>${v}</td></tr>`).join('') + '</table>';
+const chip = (t, cls = '') => `<span class="chip ${cls}">${esc(t)}</span>`;
+const yes = b => b ? chip('connecté', 'ok') : chip('coupé', 'bad');
+
+const kind = d => { const t = String(d.device_type || '').toLowerCase(); return t.includes('alarm') ? 'alarm' : t.includes('cover') ? 'cover' : t; };
+const ALARM = {disarmed: 'Désarmée', armed_home: 'Jour', armed_night: 'Nuit', armed_away: 'Absent',
+  triggered: 'Déclenchée', pending: 'Temporisation', arming: 'Armement', unavailable: 'Indisponible'};
+
+function defects(d) {
+  const out = [];
+  for (const [k, v] of Object.entries(d)) {
+    if (v === true && /defect|intrusion|autoprotect|technical|sos|issue/i.test(k)) out.push(k);
+  }
+  return out;
+}
+
+function mapSvg(v) {
+  const g = v.gateway || {}, st = g['/configs/gateway/status'] || {}, info = g['/info'] || {};
+  const net = g['/configs/gateway/network/v2/status'] || {}, ns = g['/configs/gateway/network/status'] || {};
+  const tOk = v.tydom.connected, mOk = v.mqtt.connected;
+  const cloud = (st.mediation || {}).connections, local = (st.local || {}).connections;
+  const inet = ns.internetAccessStatus;
+  const covers = v.devices.filter(d => kind(d) === 'cover').length;
+  const alarms = v.devices.filter(d => kind(d) === 'alarm').length;
+  const col = ok => ok ? 'var(--ok)' : 'var(--bad)';
+  const node = (x, y, w, title, lines) => `<rect class="node" x="${x}" y="${y}" width="${w}" height="${28 + lines.length*16}" rx="8"/>`
+    + `<text x="${x+10}" y="${y+18}" font-weight="600">${esc(title)}</text>`
+    + lines.map((l, i) => `<text class="sub" x="${x+10}" y="${y+36+i*16}">${esc(l)}</text>`).join('');
+  const edge = (x1, y1, x2, y2, ok, label) => `<path class="edge" stroke="${col(ok)}" d="M${x1} ${y1} L${x2} ${y2}"/>`
+    + (label ? `<text class="sub" x="${(x1+x2)/2}" y="${(y1+y2)/2 - 6}" text-anchor="middle">${esc(label)}</text>` : '');
+  return `<svg viewBox="0 0 1120 320" width="100%" style="min-width:860px">
+    ${edge(190, 70, 300, 70, mOk, 'MQTT')}
+    ${edge(500, 70, 610, 70, tOk, 'WebSocket TLS')}
+    ${edge(710, 120, 710, 190, true, 'radio X3D')}
+    ${edge(810, 70, 920, 70, inet === 'OK', 'Internet')}
+    ${node(10, 30, 180, 'Broker MQTT', [`${v.mqtt.broker}:${v.mqtt.port}`, `préfixe ${v.mqtt.prefix}`, mOk ? `depuis ${dur(v.mqtt.uptime_secs)}` : 'coupé'])}
+    ${node(300, 30, 200, 'TydomBridge ' + v.version, ['add-on Home Assistant', `en marche depuis ${dur(v.bridge.uptime_secs)}`, `${v.bridge.meta_entities} entités méta`])}
+    ${node(610, 30, 200, 'Passerelle ' + (info.productName || 'Tydom'), [net.ip || v.tydom.hosts || '', `MAC ${v.tydom.mac}`, `sessions locales ${local || '?'}`, tOk ? `connecté depuis ${dur(v.tydom.uptime_secs)}` : 'coupé'])}
+    ${node(920, 30, 190, 'Relais Delta Dore', ['mediation.tydom.com', `sessions ${cloud || '?'}`, `internet ${inet || '?'}`])}
+    ${node(610, 190, 200, 'Appareils X3D', [`${alarms} alarme, ${covers} volets`, `protocole X3D`, `dernier message il y a ${dur(v.tydom.last_push_age_secs)}`])}
+  </svg>`;
+}
+
+function devicesTable(v) {
+  const list = v.devices.slice().sort((a, b) => (kind(a) > kind(b)) - (kind(a) < kind(b)) || String(a.name).localeCompare(b.name));
+  return '<table><tr><th>Appareil</th><th>Type</th><th>État</th><th>Défauts</th><th>Identifiant</th></tr>' + list.map(d => {
+    let state = '';
+    if (kind(d) === 'alarm') {
+      const zs = Object.entries(d).filter(([k, x]) => /^zone\dState$/.test(k) && x && x !== 'UNUSED')
+        .map(([k, x]) => chip(`zone ${k[4]} ${x}`, x === 'ON' ? 'warn' : ''));
+      state = chip(ALARM[d.ha_state] || d.ha_state, d.ha_state === 'disarmed' ? '' : 'warn') + ' ' + zs.join('')
+        + (d.gsmLevel !== undefined ? ` <span class="mute">GSM ${d.gsmLevel}/15</span>` : '')
+        + (d.outTemperature !== undefined ? ` <span class="mute">${d.outTemperature} °C</span>` : '');
+    } else if (kind(d) === 'cover') {
+      const p = d.position ?? '?';
+      state = `<div style="display:flex;gap:8px;align-items:center"><div class="bar" style="width:90px"><i style="width:${p}%"></i></div>${esc(p)} %</div>`;
+    } else {
+      state = esc(d.state ?? d.on ?? d.level ?? '');
+    }
+    const def = defects(d);
+    return `<tr><td>${esc(d.name)}</td><td>${esc({alarm: 'alarme', cover: 'volet', update: 'passerelle'}[kind(d)] || kind(d))}</td><td>${state}</td>`
+      + `<td>${def.length ? def.map(x => chip(x, 'bad')).join('') : '<span class="ok">aucun</span>'}</td>`
+      + `<td class="mute">${esc(d.mqtt_id || '')}</td></tr>`;
+  }).join('') + '</table>';
+}
+
+function render(v) {
+  const g = v.gateway || {}, info = g['/info'] || {}, st = g['/configs/gateway/status'] || {};
+  const clk = g['/configs/gateway/clock'] || {}, net = g['/configs/gateway/network/v2/status'] || {};
+  const ns = g['/configs/gateway/network/status'] || {}, led = g['/configs/gateway/led'] || {};
+  const upd = g['/configs/gateway/update/status'] || {}, caps = (g['/configs/gateway/capabilities'] || {}).limits || {};
+  const prot = g['/protocols'] || [];
+  $('ver').textContent = 'version ' + v.version;
+  $('upd').textContent = 'mis à jour ' + new Date().toLocaleTimeString('fr-FR');
+  $('map').innerHTML = mapSvg(v);
+  $('devices').innerHTML = devicesTable(v);
+  $('gw').innerHTML = rows([
+    ['Modèle', esc(info.productName)],
+    ['Logiciel', esc(info.mainVersionSW)],
+    ['Module radio', info.keyVersionSW ? esc(`${info.keyVersionSW} (pile ${info.keyVersionStack})`) : null],
+    ['Démarrage', esc(info.bootVersion)],
+    ['Heure', clk.clock ? esc(`${clk.clock.replace('T', ' ').slice(0, 19)} (${clk.source})`) : null],
+    ['Soleil', clk.sunrise ? esc(`lever ${clk.sunrise.slice(0, 5)}, coucher ${clk.sunset.slice(0, 5)}`) : null],
+    ['Mise à jour', upd.firmwareDownloaded !== undefined ? (upd.firmwareDownloaded === 'true' ? chip('téléchargée', 'warn') : chip('aucune', 'ok')) : null],
+    ['Protocoles', prot.map(p => chip(p.protocol + (p.installed ? (p.status === 'running' ? ' actif' : ' installé') : p.available ? ' disponible' : ''), p.status === 'running' ? 'ok' : '')).join('')],
+    ['LED', led.power !== undefined ? esc(`puissance ${led.power} %`) : null],
+    ['Dernier arrêt', st.clockOfLastShutdown ? esc(st.clockOfLastShutdown.replace('T', ' ').replace('Z', ' UTC')) : null],
+    ['Démarrée', st.clockOfStartUp ? esc(st.clockOfStartUp.replace('T', ' ').replace('Z', ' UTC')) : null],
+  ]);
+  $('net').innerHTML = rows([
+    ['Adresse IP', esc(net.ip)],
+    ['Masque', esc(net.mask)],
+    ['Passerelle', esc(net.defaultGateway)],
+    ['DNS', [net.dns1, net.dns2].filter(Boolean).map(esc).join(', ')],
+    ['DHCP', esc(net.dhcp)],
+    ['Accès internet', ns.internetAccessStatus ? chip(ns.internetAccessStatus, ns.internetAccessStatus === 'OK' ? 'ok' : 'bad') : null],
+    ['État IP', esc(ns.ipStatus)],
+    ['Puce Ethernet', esc(ns.phyModel)],
+    ['Sessions locales', esc((st.local || {}).connections)],
+    ['Sessions relais', esc((st.mediation || {}).connections)],
+    ['Adresses essayées par le pont', esc(v.tydom.hosts)],
+  ]);
+  const heap = st.heap || {};
+  const bdd = st.bdd || {};
+  $('stats').innerHTML = rows([
+    ['Pont en marche depuis', esc(dur(v.bridge.uptime_secs))],
+    ['Mémoire du pont', esc(`${Math.round(v.bridge.rss_kb / 1024)} Mo`)],
+    ['Mémoire libre de l\'hôte', esc(`${v.bridge.mem_available_mb} / ${v.bridge.mem_total_mb} Mo`)],
+    ['Connexion Tydom', yes(v.tydom.connected) + ` <span class="mute">${v.tydom.reconnects} reconnexions</span>`],
+    ['Connexion MQTT', yes(v.mqtt.connected) + ` <span class="mute">${v.mqtt.reconnects} reconnexions</span>`],
+    ['Dernier message Tydom', esc('il y a ' + dur(v.tydom.last_push_age_secs))],
+    ['Armement forcé d\'emblée', v.bridge.force_arm_always ? chip('oui', 'warn') : chip('non')],
+    ['Mode dégradé', v.bridge.degraded ? chip('oui', 'bad') : chip('non', 'ok')],
+    ['Mémoire libre de la passerelle', heap.FreeHeap ? esc(heap.FreeHeap.join(' / ') + ' octets') : null],
+    ['Base de la passerelle', bdd.devices !== undefined ? esc(`${bdd.devices} appareils, ${(bdd.groups || {}).nb || 0} groupes, ${bdd.scenarios} scénarios, ${bdd.areas} pièces`) : null],
+    ['Prochain programme', esc(bdd.moments_time)],
+    ['Zones', (v.alarm.zones || []).filter(z => !/^Zone \d+$/.test(z.name)).map(z => chip(`${z.id} ${z.name}`)).join('')],
+  ]);
+  const lim = (o, k) => o && o[k] !== undefined ? o[k] : null;
+  $('caps').innerHTML = rows([
+    ['Appareils', caps.devices ? esc(`${caps.devices.max} (${caps.devices.endpoints} points chacun)`) : null],
+    ['Pièces', caps.areas ? esc(`${caps.areas.max} (${caps.areas.devices} appareils chacune)`) : null],
+    ['Groupes', caps.groups ? esc(`${caps.groups.max} (${caps.groups.max_nodes_in_all_groups} membres en tout)`) : null],
+    ['Scénarios', caps.scenarios ? esc(`${caps.scenarios.max} (${lim(caps.scenarios.actions, 'max')} actions)`) : null],
+    ['Déclencheurs', caps.triggers ? esc(`${caps.triggers.max} (${lim(caps.triggers.items, 'max')} éléments)`) : null],
+    ['Programmes', caps.moments ? esc(`${caps.moments.rdvPerDay} rendez-vous par jour, ${caps.moments.rdvSameTime} simultanés, ${lim(caps.moments.actions, 'max')} actions`) : null],
+    ['Anticipation', caps.anticipation ? esc(`${caps.anticipation.rdvPerDay} rendez-vous par jour`) : null],
+  ]);
+}
+
+async function tick() {
+  try {
+    const r = await fetch('api/view', {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    render(await r.json());
+    $('err').style.display = 'none';
+  } catch (e) {
+    $('err').textContent = 'Le pont ne répond pas : ' + e.message;
+    $('err').style.display = 'block';
+  }
+}
+tick();
+setInterval(tick, 10000);
+</script>
+</body>
+</html>
