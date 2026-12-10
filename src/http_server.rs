@@ -660,28 +660,25 @@ async fn get_devices_state(
     Json(serde_json::Value::Object(map)).into_response()
 }
 
-/// GET /api/health — lightweight no-auth status for HA REST sensors and uptime monitors.
-/// Returns: bridge version, Tydom/MQTT connectivity, alarm HA state, device count.
-async fn health_check(State(state): State<HttpState>) -> Json<serde_json::Value> {
-    let tydom_connected = state.bridge.tydom_connected.load(std::sync::atomic::Ordering::Relaxed);
-    let mqtt_connected = state.mqtt_publisher.is_connected().await;
-    let alarms = state.bridge.mqtt_store.get_alarms().await;
-    let alarm_ha_state = if let Some(crate::mqtt::MqttDevice::Alarm(a)) = alarms.first() {
-        state.alarm.alarm_view(a).ha_state
-    } else {
-        "unavailable"
-    };
-    let device_count = state.bridge.mqtt_store.get_all().await.len();
-    Json(serde_json::json!({
+/// Body of `/api/health`. No authentication, so it carries nothing about the
+/// house: the alarm state, the device count and the uptime stay behind
+/// `X-Tydom-Auth` (`/api/status`).
+fn health_body(tydom_connected: bool, mqtt_connected: bool, timestamp: String) -> serde_json::Value {
+    serde_json::json!({
         "status": "ok",
         "version": env!("CARGO_PKG_VERSION"),
         "tydom_connected": tydom_connected,
         "mqtt_connected": mqtt_connected,
-        "alarm_ha_state": alarm_ha_state,
-        "device_count": device_count,
-        "uptime_secs": state.activity_log.app_uptime_secs(),
-        "timestamp": now_rfc3339(),
-    }))
+        "timestamp": timestamp,
+    })
+}
+
+/// GET /api/health — minimal no-auth status for the Supervisor watchdog, the add-on's
+/// own health ping and uptime monitors.
+async fn health_check(State(state): State<HttpState>) -> Json<serde_json::Value> {
+    let tydom_connected = state.bridge.tydom_connected.load(std::sync::atomic::Ordering::Relaxed);
+    let mqtt_connected = state.mqtt_publisher.is_connected().await;
+    Json(health_body(tydom_connected, mqtt_connected, now_rfc3339()))
 }
 
 async fn get_system_usage(
@@ -854,4 +851,22 @@ async fn view_data(State(state): State<HttpState>) -> impl IntoResponse {
         "gateway": gateway,
         "devices": devices,
     })).into_response()
+}
+
+#[cfg(test)]
+mod health_tests {
+    use super::health_body;
+
+    #[test]
+    fn health_has_no_alarm_or_inventory_data() {
+        let v = health_body(true, false, "2026-01-01T00:00:00Z".to_string());
+        let obj = v.as_object().expect("object");
+        let mut keys: Vec<&str> = obj.keys().map(|k| k.as_str()).collect();
+        keys.sort();
+        assert_eq!(keys, ["mqtt_connected", "status", "timestamp", "tydom_connected", "version"]);
+        assert_eq!(v["status"], "ok");
+        assert_eq!(v["tydom_connected"], true);
+        assert_eq!(v["mqtt_connected"], false);
+        assert!(!v.to_string().contains("alarm"));
+    }
 }

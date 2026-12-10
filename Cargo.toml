@@ -1,6 +1,6 @@
 [package]
 name = "tydombridge"
-version = "3.4.1"
+version = "3.4.2"
 edition = "2021"
 description = "Bridge between a Delta Dore Tydom gateway and Home Assistant over MQTT"
 license = "AGPL-3.0-or-later"
