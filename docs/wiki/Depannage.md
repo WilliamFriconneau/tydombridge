@@ -1,79 +1,79 @@
-# Dépannage
+# Troubleshooting
 
-## Le service ne démarre pas
+## The service does not start
 
-### Diagnostic rapide
+### Quick diagnosis
 
 ```bash
-# 1. Vérifier que le binary existe
+# 1. Check that the binary exists
 ls -la /opt/bin/tydombridge
 
-# 2. Tester en direct (affiche les logs dans le terminal)
+# 2. Test directly (shows logs in the terminal)
 /opt/bin/tydombridge
 
-# 3. Vérifier l'état via procd
+# 3. Check status via procd
 /etc/init.d/tydombridge status
 
-# 4. Voir les logs système
+# 4. View system logs
 logread | grep tydom | tail -30
 ```
 
-### "not found" alors que le fichier existe
+### "not found" although the file exists
 
-**Cause** : binary compilé pour glibc (`ld-linux-aarch64.so.1`) alors qu'OpenWrt utilise musl (`ld-musl-aarch64.so.1`).
+**Cause**: binary compiled for glibc (`ld-linux-aarch64.so.1`) while OpenWrt uses musl (`ld-musl-aarch64.so.1`).
 
-**Solution** : installer la version `aarch64-unknown-linux-musl` (v1.0.7+). Le binary statique musl fonctionne sur toute version d'OpenWrt.
+**Solution**: install the `aarch64-unknown-linux-musl` version (v1.0.7+). The static musl binary works on every OpenWrt version.
 
 ```bash
-# Vérifier le type de binary
+# Check binary type
 file /opt/bin/tydombridge
-# → ELF ... statically linked  ← correct (musl statique)
-# → ELF ... interpreter /lib/ld-linux-aarch64.so.1  ← mauvais (glibc)
+# → ELF ... statically linked  ← correct (static musl)
+# → ELF ... interpreter /lib/ld-linux-aarch64.so.1  ← wrong (glibc)
 ```
 
-### Crash loop (redémarrage en boucle)
+### Crash loop (restart loop)
 
 ```bash
 logread | grep -i procd | grep tydom
-# → "crash loop N crashes" → le binary plante au démarrage
+# → "crash loop N crashes" → the binary crashes at startup
 ```
 
-**Causes possibles** :
-1. Configuration absente ou invalide (MAC Tydom vide) → vérifier onglet Tydom dans LuCI
-2. Port déjà utilisé → `netstat -tlnp | grep 370`
-3. Binary glibc sur musl → voir section ci-dessus
+**Possible causes**:
+1. Missing or invalid configuration (empty Tydom MAC) → check the Tydom tab in LuCI
+2. Port already in use → `netstat -tlnp | grep 370`
+3. glibc binary on musl → see section above
 
-Avec v1.0.7, le service démarre même sans configuration (il logge un warning et attend).
+With v1.0.7, the service starts even without configuration (it logs a warning and waits).
 
 ---
 
-## HomeKit — aucun appareil détecté
+## HomeKit — no device detected
 
-### Vérifier que le bridge est annoncé via mDNS
+### Check that the bridge is advertised via mDNS
 
 ```bash
-# Sur un Mac/Linux du même réseau
+# On a Mac/Linux on the same network
 dns-sd -B _hap._tcp local
-# ou
+# or
 avahi-browse -t _hap._tcp
 ```
 
-Si le bridge n'apparaît pas :
-1. Vérifier que le service tourne : `logread | grep mDNS`
-2. Vérifier le firewall OpenWrt (voir ci-dessous)
-3. Vérifier que le routeur ne bloque pas le multicast mDNS (port 5353 UDP)
+If the bridge does not appear:
+1. Check that the service is running: `logread | grep mDNS`
+2. Check the OpenWrt firewall (see below)
+3. Check that the router does not block mDNS multicast (UDP port 5353)
 
-### Firewall OpenWrt — QR code ne fonctionne pas / bridge non découvert
+### OpenWrt firewall — QR code does not work / bridge not discovered
 
-Par défaut sur OpenWrt 24, les ports HAP (3702, 3703...) peuvent être bloqués pour les connexions entrantes depuis le LAN vers l'INPUT du routeur.
+By default on OpenWrt 24, HAP ports (3702, 3703...) may be blocked for incoming connections from the LAN to the router INPUT.
 
-**Solution — ouvrir les ports HAP dans le firewall** :
+**Solution — open HAP ports in the firewall**:
 
 ```bash
-# Méthode 1 : accepter toutes les connexions depuis le LAN vers le routeur (INPUT)
-# (déjà fait par défaut sur OpenWrt si la zone lan a target ACCEPT)
+# Method 1: accept all connections from the LAN to the router (INPUT)
+# (already the default on OpenWrt if the lan zone has target ACCEPT)
 
-# Méthode 2 : règle spécifique si nécessaire
+# Method 2: specific rule if needed
 uci add firewall rule
 uci set firewall.@rule[-1].name='Allow-HomeKit-HAP'
 uci set firewall.@rule[-1].target='ACCEPT'
@@ -83,29 +83,29 @@ uci set firewall.@rule[-1].proto='tcp'
 uci commit firewall && service firewall restart
 ```
 
-**Vérifier les règles iptables actives** :
+**Check active iptables rules**:
 ```bash
 iptables -L INPUT -n -v | grep -E "3702|3703|ACCEPT"
 ```
 
-**Vérifier que mDNS multicast passe** :
+**Check that mDNS multicast passes**:
 ```bash
-# Le trafic mDNS utilise 224.0.0.251:5353 UDP
+# mDNS traffic uses 224.0.0.251:5353 UDP
 tcpdump -i br-lan host 224.0.0.251 and port 5353
-# → Doit montrer des paquets quand on lance une découverte HomeKit
+# → Should show packets when starting a HomeKit discovery
 ```
 
-### QR code scanné mais "accessoire non trouvé"
+### QR code scanned but "accessory not found"
 
-1. Le service est-il démarré ? `logread | grep "HAP server listening"`
-2. Le port est-il accessible ? `telnet 192.168.1.X 3702` (doit se connecter)
-3. Le bridge est-il déjà jumelé ? → supprimer `/etc/tydombridge/bridge_0.json` et redémarrer
+1. Is the service started? `logread | grep "HAP server listening"`
+2. Is the port reachable? `telnet 192.168.1.X 3702` (must connect)
+3. Is the bridge already paired? → delete `/etc/tydombridge/bridge_0.json` and restart
 
 ---
 
-## Panneau admin inaccessible (port 8080)
+## Admin panel unreachable (port 8080)
 
-Le firewall OpenWrt bloque par défaut les accès depuis le LAN vers le port 8080 du routeur.
+The OpenWrt firewall blocks access from the LAN to router port 8080 by default.
 
 ```bash
 uci add firewall rule
@@ -119,54 +119,54 @@ uci commit firewall && service firewall restart
 
 ---
 
-## LuCI — page TydomBridge vide ou absente
+## LuCI — TydomBridge page empty or missing
 
 ```bash
-# Invalider le cache LuCI
+# Invalidate LuCI cache
 rm -f /tmp/luci-indexcache* /tmp/luci-modulecache*
 
-# Vérifier que les fichiers sont en place
+# Check that files are in place
 ls /usr/share/luci/menu.d/luci-app-tydombridge.json
 ls /www/luci-static/resources/view/tydombridge/tydombridge.js
 ```
 
-Si les fichiers manquent, réinstaller l'IPK.
+If files are missing, reinstall the IPK.
 
 ---
 
-## Connexion Tydom échoue
+## Tydom connection fails
 
 ```bash
 logread | grep tydom | grep -i "connect\|error\|fail" | tail -20
 ```
 
-**Causes fréquentes** :
+**Common causes**:
 
-| Symptôme | Cause | Solution |
+| Symptom | Cause | Solution |
 |----------|-------|---------|
-| `TCP connect refused` | IP locale incorrecte ou box éteinte | Vérifier l'IP dans LuCI → Tydom |
-| `TLS handshake failed` | Certificat expiré ou box trop ancienne | Passer en mode Cloud |
-| `401 Unauthorized` | Mauvais mot de passe | Vérifier le mot de passe Tydom |
-| `MAC must be 12 characters` | MAC incorrecte | Vérifier (12 chars, sans séparateurs) |
+| `TCP connect refused` | Wrong local IP or box off | Check IP in LuCI → Tydom |
+| `TLS handshake failed` | Expired certificate or box too old | Switch to Cloud mode |
+| `401 Unauthorized` | Wrong password | Check Tydom password |
+| `MAC must be 12 characters` | Wrong MAC | Check (12 chars, no separators) |
 
 ---
 
-## Commandes utiles
+## Useful commands
 
 ```bash
-# Logs en temps réel
+# Real-time logs
 logread -f | grep -i tydom
 
-# Redémarrer le service
+# Restart the service
 /etc/init.d/tydombridge restart
 
-# Voir la configuration UCI complète
+# Show complete UCI configuration
 uci show tydombridge
 
-# Vérifier les ports en écoute
+# Check listening ports
 netstat -tlnp | grep -E "3702|3703|8080"
 
-# Vérifier le binaire
+# Check binary
 file /opt/bin/tydombridge
-/opt/bin/tydombridge --version 2>/dev/null || echo "pas d'option --version"
+/opt/bin/tydombridge --version 2>/dev/null || echo "no --version option"
 ```

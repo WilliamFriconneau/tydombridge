@@ -1,54 +1,54 @@
 # TydomBridge — Wiki
 
-Passerelle entre les boxs Delta Dore Tydom et les écosystèmes domotiques (Apple HomeKit, Home Assistant via MQTT).
+Gateway between Delta Dore Tydom boxes and home automation ecosystems (Apple HomeKit, Home Assistant over MQTT).
 
 ## Navigation
 
-| Page | Contenu |
+| Page | Content |
 |------|---------|
-| [Installation](Installation.md) | Installer TydomBridge sur OpenWrt |
-| [Configuration](Configuration.md) | Configurer via LuCI (Tydom, Alarme, MQTT, HomeKit) |
-| [HomeKit](HomeKit.md) | Jumelage et utilisation avec Apple Home / Home Assistant |
-| [MQTT](MQTT.md) | Bridge MQTT vers Home Assistant ou autre broker |
-| [Alarme](Alarme.md) | Configuration de l'alarme, modes, forçage |
-| [Alarme-Protocole](Alarme-Protocole.md) | Commandes, réponses et événements de la centrale, mesurés |
-| [Tydom-API](Tydom-API.md) | API locale complète, tirée de l'application officielle |
-| [Dépannage](Depannage.md) | Problèmes courants et solutions |
-| [Développement](Developpement.md) | Build, architecture, contribution |
+| [Installation](Installation.md) | Install TydomBridge on OpenWrt |
+| [Configuration](Configuration.md) | Configure via LuCI (Tydom, Alarm, MQTT, HomeKit) |
+| [HomeKit](HomeKit.md) | Pairing and use with Apple Home / Home Assistant |
+| [MQTT](MQTT.md) | MQTT bridge to Home Assistant or another broker |
+| [Alarm](Alarme.md) | Alarm setup, modes, forcing |
+| [Alarm protocol](Alarme-Protocole.md) | Commands, responses and panel events, measured |
+| [Tydom API](Tydom-API.md) | Complete local API, derived from the official app |
+| [Troubleshooting](Depannage.md) | Common issues and solutions |
+| [Development](Developpement.md) | Build, architecture, contribution |
 
-## Vue d'ensemble
+## Overview
 
 ```
-Box Tydom (192.168.x.x:443)
-       │  WebSocket TLS + Digest Auth
+Tydom box (192.168.x.x:443)
+       │  TLS WebSocket + Digest Auth
        ▼
   tydombridge (OpenWrt)
        │
        ├── HAP server :3702 ──► Apple Home
-       ├── HAP server :3703 ──► Home Assistant (via intégration HomeKit)
-       ├── MQTT broker ──────► Home Assistant / domotique
-       └── HTTP admin :8080 ──► Panneau de configuration
+       ├── HAP server :3703 ──► Home Assistant (via HomeKit integration)
+       ├── MQTT broker ──────► Home Assistant / home automation
+       └── HTTP admin :8080 ──► Configuration panel
 ```
 
-## Fonctionnalités
+## Features
 
-- **Multi-bridge HomeKit** : plusieurs bridges HAP indépendants sur des ports différents
-- **Alarme Tydom** : exposée comme système de sécurité HomeKit (Armé domicile / nuit / absence)
-- **Volets, lumières, thermostats, capteurs** : synchronisés automatiquement
-- **MQTT** : publication de l'état de chaque appareil
-- **LuCI natif** : interface de configuration intégrée à OpenWrt 24+
-- **Persistance** : configuration et jumelage HomeKit survivent aux mises à jour firmware
+- **Multi-bridge HomeKit**: multiple independent HAP bridges on different ports
+- **Tydom alarm**: exposed as a HomeKit security system (Home / Night / Away armed states)
+- **Shutters, lights, thermostats, sensors**: synchronized automatically
+- **MQTT**: publishes each device's state
+- **Native LuCI**: configuration interface integrated into OpenWrt 24+
+- **Persistence**: configuration and HomeKit pairing survive firmware updates
 
 ## Versions
 
 | Version | Notes |
 |---------|-------|
-| 3.3.0 | Panneau « Tydom » dans HA : carte des connexions, appareils, passerelle, réseau, statistiques, capacités (lecture seule) |
-| 3.2.1 | Radio ménagée après un ordre d'alarme (pas d'acquittement au désarmement, pas de relecture complète, volets retenus 3 s) |
-| 3.2.0 | Boutons « Maintenance » et « Fin de maintenance », alarme indisponible pendant la maintenance, code de maintenance à part |
-| 3.1.0 | Passages entre modes sans désarmement (`zoneCmd ON/OFF`), chaque commande attend son ACK/DENIED, forçage puis acquittement si refus |
-| 3.0.0 | Entités tirées des métadonnées, réponse ACK/DENIED lue, armement forcé d'emblée en option, messages inconnus journalisés |
-| 1.0.7 | Binary musl statique — correction critique pour OpenWrt |
-| 1.0.6 | Watchdog infini, crashloop corrigé |
-| 1.0.5 | LuCI moderne (menu.d + ACL + JS view) |
-| 0.2.x  | Anciennes versions LuCI CBI |
+| 3.3.0 | "Tydom" panel in HA: connection map, devices, gateway, network, statistics, capabilities (read-only) |
+| 3.2.1 | Radio spared after an alarm command (no acknowledgment on disarm, no full reread, shutters held for 3 s) |
+| 3.2.0 | "Maintenance" and "End of maintenance" buttons, alarm unavailable during maintenance, separate maintenance code |
+| 3.1.0 | Transitions between modes without disarming (`zoneCmd ON/OFF`), each command waits for its ACK/DENIED, forcing then acknowledgment if refused |
+| 3.0.0 | Entities derived from metadata, ACK/DENIED response read, forced arming from the start as an option, unknown messages logged |
+| 1.0.7 | Static musl binary — critical fix for OpenWrt |
+| 1.0.6 | Infinite watchdog, crashloop fixed |
+| 1.0.5 | Modern LuCI (menu.d + ACL + JS view) |
+| 0.2.x  | Older LuCI CBI versions |

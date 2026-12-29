@@ -1,122 +1,122 @@
 # Configuration
 
-La configuration se fait entièrement via **Services → TydomBridge** dans LuCI.
-L'interface est divisée en 5 onglets.
+Configuration is done entirely via **Services → TydomBridge** in LuCI.
+The interface is divided into 5 tabs.
 
 ---
 
-## Onglet Statut
+## Status tab
 
-Vue en temps réel. Mise à jour automatique toutes les 10 secondes.
+Real-time view. Automatically refreshed every 10 seconds.
 
-| Indicateur | Description |
+| Indicator | Description |
 |-----------|-------------|
-| Service | Version en cours, état (En ligne / Hors ligne) |
-| Box Tydom | Connexion établie ou en attente, MAC, mode, dernière sync |
-| Appareils | Nombre d'appareils Tydom synchronisés |
-| Clients HomeKit | Nombre de contrôleurs HomeKit connectés |
+| Service | Current version, state (Online / Offline) |
+| Tydom box | Connection established or pending, MAC, mode, last sync |
+| Devices | Number of synchronized Tydom devices |
+| HomeKit clients | Number of connected HomeKit controllers |
 
-**QR codes** : chaque bridge HomeKit affiche son QR code de jumelage. Cliquer sur "↓ Télécharger SVG" pour sauvegarder.
+**QR codes**: each HomeKit bridge displays its pairing QR code. Click "↓ Download SVG" to save it.
 
-**Boutons** : ↺ Redémarrer, ■ Arrêter, → Panneau admin (port 8080).
+**Buttons**: ↺ Restart, ■ Stop, → Admin panel (port 8080).
 
-> Si le statut affiche "Service hors ligne" et que la MAC n'est pas configurée, un message guide vers l'onglet Tydom.
+> If the status shows "Service offline" and the MAC is not configured, a message points to the Tydom tab.
 
 ---
 
-## Onglet Tydom
+## Tydom tab
 
-Connexion à la box Delta Dore.
+Connection to the Delta Dore box.
 
-| Champ | Description | Exemple |
+| Field | Description | Example |
 |-------|-------------|---------|
-| Adresse MAC | 12 caractères, sans séparateur. Visible dans l'app Tydom ou sur l'étiquette. | `001A25XXXXXX` |
-| Mot de passe | Mot de passe du compte Tydom | |
-| IP locale | IP de la box sur le réseau local. Laisser vide pour utiliser mDNS (`<MAC>.local`) | `192.168.1.X` |
-| Mode | `Local uniquement` / `Auto (local puis cloud)` / `Cloud uniquement` | `Local uniquement` |
+| MAC address | 12 characters, no separator. Visible in the Tydom app or on the label. | `001A25XXXXXX` |
+| Password | Tydom account password | |
+| Local IP | Box IP on the local network. Leave empty to use mDNS (`<MAC>.local`) | `192.168.1.X` |
+| Mode | `Local only` / `Auto (local then cloud)` / `Cloud only` | `Local only` |
 
-**Recommandation** : utiliser le mode **Local uniquement** pour éviter la dépendance au cloud Delta Dore.
+**Recommendation**: use **Local only** mode to avoid dependence on the Delta Dore cloud.
 
-La MAC se trouve :
-- Dans l'app Tydom : Paramètres → Ma Tydom → Infos
-- Sur l'étiquette au dos de la box
-- Format habituel : `001A25XXXXXX`
+The MAC is found:
+- In the Tydom app: Settings → My Tydom → Info
+- On the label on the back of the box
+- Usual format: `001A25XXXXXX`
 
 ---
 
-## Onglet MQTT
+## MQTT tab
 
-Publication de l'état des appareils vers un broker MQTT (optionnel).
+Publishing device states to an MQTT broker (optional).
 
-| Champ | Description | Défaut |
+| Field | Description | Default |
 |-------|-------------|--------|
-| Activer MQTT | Active/désactive le bridge MQTT | Off |
-| Broker | Adresse IP ou hostname du broker | `127.0.0.1` |
-| Port | Port TCP du broker | `1883` |
-| Identifiant | Login MQTT (optionnel) | |
-| Mot de passe | Mot de passe MQTT (optionnel) | |
-| Préfixe de topic | Préfixe des topics publiés | `tydom` |
+| Enable MQTT | Enables/disables the MQTT bridge | Off |
+| Broker | Broker IP address or hostname | `127.0.0.1` |
+| Port | Broker TCP port | `1883` |
+| Username | MQTT login (optional) | |
+| Password | MQTT password (optional) | |
+| Topic prefix | Prefix of published topics | `tydom` |
 
-Format des topics publiés : `<préfixe>/<device_id>/state`
+Published topic format: `<prefix>/<device_id>/state`
 
-Voir [MQTT](MQTT.md) pour les détails d'intégration avec Home Assistant.
+See [MQTT](MQTT.md) for details on Home Assistant integration.
 
 ---
 
-## Onglet Alarme
+## Alarm tab
 
-Configuration du système d'alarme Tydom dans HomeKit.
+Configuration of the Tydom alarm system in HomeKit.
 
-| Champ | Description | Défaut |
+| Field | Description | Default |
 |-------|-------------|--------|
-| Nom dans HomeKit | Nom affiché dans l'app Maison | `Alarme Maison` |
-| Code PIN alarme | Code numérique pour armer/désarmer | |
-| Mode bridge | `Proxy` (commandes HomeKit → Tydom) ou `Passthrough` (lecture seule) | `Proxy` |
-| Auto-acknowledge | Acquitte les défauts automatiquement avant armement | ✓ activé |
-| Zones Domicile | Numéros de zones pour le mode "Domicile" HomeKit. Vide = toutes les zones | |
-| Zones Nuit | Numéros de zones pour le mode "Nuit" HomeKit | |
-| Zones Absence | Numéros de zones pour le mode "Absence" HomeKit | |
+| HomeKit name | Name shown in the Home app | `Home Alarm` |
+| Alarm PIN | Numeric code to arm/disarm | |
+| Bridge mode | `Proxy` (HomeKit commands → Tydom) or `Passthrough` (read-only) | `Proxy` |
+| Auto-acknowledge | Automatically acknowledges faults before arming | ✓ enabled |
+| Home zones | Zone numbers for HomeKit "Home" mode. Empty = all zones | |
+| Night zones | Zone numbers for HomeKit "Night" mode | |
+| Away zones | Zone numbers for HomeKit "Away" mode | |
 
-**Mode Proxy** (recommandé) : TydomBridge reçoit les commandes HomeKit et les traduit en commandes Tydom.
+**Proxy mode** (recommended): TydomBridge receives HomeKit commands and translates them into Tydom commands.
 
-**Auto-acknowledge** : avant d'armer, acquitte automatiquement les défauts mineurs (ex: capteur ouvert). Recommandé pour éviter les blocages.
+**Auto-acknowledge**: before arming, automatically acknowledges minor faults (e.g. open sensor). Recommended to avoid blockages.
 
-**Zones** : si vide, toutes les zones Tydom sont armées. Séparer les numéros par des virgules : `1,2`.
+**Zones**: if empty, all Tydom zones are armed. Separate numbers with commas: `1,2`.
 
-L'alarme est détectée automatiquement dans la liste des appareils Tydom — pas besoin de l'identifier manuellement.
+The alarm is detected automatically in the Tydom device list — no manual identification needed.
 
-Voir [Alarme](Alarme.md) pour les détails.
+See [Alarm](Alarme.md) for details.
 
 ---
 
-## Onglet HomeKit
+## HomeKit tab
 
-Configuration des bridges HomeKit et du serveur HTTP.
+Configuration of HomeKit bridges and the HTTP server.
 
-### Écoute panneau admin
-Port du serveur HTTP. Défaut : `0.0.0.0:8080`.
+### Admin panel listener
+HTTP server port. Default: `0.0.0.0:8080`.
 
-### Bridges HomeKit
+### HomeKit bridges
 
-Chaque bridge est un accessoire HomeKit indépendant, visible dans l'app Maison.
+Each bridge is an independent HomeKit accessory, visible in the Home app.
 
-| Colonne | Description |
+| Column | Description |
 |---------|-------------|
-| Nom | Nom affiché dans HomeKit |
-| PIN jumelage | Code PIN affiché en vert — à saisir lors du jumelage (ou scanner le QR code) |
-| port XXXX | Port TCP utilisé par ce bridge |
+| Name | Name shown in HomeKit |
+| Pairing PIN | PIN code shown in green — enter when pairing (or scan the QR code) |
+| port XXXX | TCP port used by this bridge |
 
-**Ajouter un bridge** : cliquer sur "+ Ajouter un bridge". Le port et le PIN sont générés automatiquement.
+**Add a bridge**: click "+ Add a bridge". The port and PIN are generated automatically.
 
-**Supprimer un bridge** : cliquer sur ✕. Les données de jumelage existantes dans `/etc/tydombridge/bridge_N.json` ne sont pas supprimées automatiquement.
+**Remove a bridge**: click ✕. Existing pairing data in `/etc/tydombridge/bridge_N.json` is not deleted automatically.
 
-> ⚠ Ne pas modifier le PIN d'un bridge déjà jumelé — cela invalide le jumelage et nécessite de re-jumeler tous les appareils.
+> ⚠ Do not change the PIN of an already paired bridge — it invalidates pairing and requires re-pairing all devices.
 
 ---
 
-## Configuration UCI directe
+## Direct UCI configuration
 
-La configuration est stockée dans `/etc/config/tydombridge`. Elle peut être éditée directement :
+Configuration is stored in `/etc/config/tydombridge`. It can be edited directly:
 
 ```bash
 uci show tydombridge
@@ -126,16 +126,16 @@ uci commit tydombridge
 /etc/init.d/tydombridge restart
 ```
 
-### Structure UCI
+### UCI structure
 
 ```
-config tydombridge 'config'        # Configuration principale
+config tydombridge 'config'        # Main configuration
     option tydom_mac       '001A25XXXXXX'
     option tydom_password  '...'
     option tydom_local_ip  '192.168.1.X'
     option connection_mode 'local'
     option http_bind       '0.0.0.0:8080'
-    option alarm_name      'Alarme Maison'
+    option alarm_name      'Home Alarm'
     option alarm_pin       '...'
     option alarm_bridge_mode 'Proxy'
     option alarm_auto_ack  '1'
@@ -149,7 +149,7 @@ config tydombridge 'config'        # Configuration principale
     option mqtt_password   ''
     option mqtt_topic_prefix 'tydom'
 
-config homekit_bridge              # Bridge HomeKit (une section par bridge)
+config homekit_bridge              # HomeKit bridge (one section per bridge)
     option name      'Tydom Bridge'
     option port      '3702'
     option pin       '031-45-154'
@@ -162,34 +162,33 @@ config homekit_bridge
     option setup_id  'TYDH'
 ```
 
-## Add-on Home Assistant
+## Home Assistant add-on
 
-| Option | Défaut | Rôle |
+| Option | Default | Role |
 |---|---|---|
-| `tydom_mac` | | adresse MAC de la passerelle (12 caractères) |
-| `tydom_password` | | mot de passe de la passerelle |
-| `tydom_hosts` | | adresses essayées dans l'ordre, séparées par des virgules |
-| `alarm_name`, `alarm_pin` | | nom et code de l'alarme |
-| `alarm_zones_home`, `alarm_zones_night`, `alarm_zones_away` | `1`, `1,2`, vide | zones de chaque mode (vide = tout) |
-| `alarm_force_arm` | `true` | un armement refusé est forcé (`FORCED_ON`) |
-| `alarm_force_arm_always` | `false` | l'armement part directement en `FORCED_ON` |
-| `alarm_maintenance_code` | vide | code des boutons de maintenance (installateur ou maître) ; vide = `alarm_pin` |
-| `cover_slow`, `cover_slow_only` | `off`, vide | vitesse lente des volets, voir [MQTT](MQTT.md#vitesse-lente-des-volets) |
+| `tydom_mac` | | gateway MAC address (12 characters) |
+| `tydom_password` | | gateway password |
+| `tydom_hosts` | | addresses tried in order, comma-separated |
+| `alarm_name`, `alarm_pin` | | alarm name and code |
+| `alarm_zones_home`, `alarm_zones_night`, `alarm_zones_away` | `1`, `1,2`, empty | zones for each mode (empty = all) |
+| `alarm_force_arm` | `true` | a refused arming is forced (`FORCED_ON`) |
+| `alarm_force_arm_always` | `false` | arming starts directly with `FORCED_ON` |
+| `alarm_maintenance_code` | empty | code for maintenance buttons (installer or master); empty = `alarm_pin` |
+| `cover_slow`, `cover_slow_only` | `off`, empty | slow shutter speed, see [MQTT](MQTT.md#slow-shutter-speed) |
 | `mqtt_host`, `mqtt_port`, `mqtt_user`, `mqtt_password`, `mqtt_topic_prefix` | | broker |
-| `fire_reflex`, `smoke_detectors` | | réflexe incendie (ouvre les volets sur fumée confirmée) |
-| `healthcheck_url`, `healthcheck_ha_url` | | sondes de vie externes |
-| `log_level` | `info` | niveau du journal |
+| `fire_reflex`, `smoke_detectors` | | fire reflex (opens shutters on confirmed smoke) |
+| `healthcheck_url`, `healthcheck_ha_url` | | external liveness probes |
+| `log_level` | `info` | log level |
 
-## Page de visualisation
+## Visualization page
 
-L'add-on ajoute un panneau « Tydom » dans la barre latérale de Home Assistant (ingress). Lecture seule, rafraîchie toutes les 10 s :
+The add-on adds a "Tydom" panel in the Home Assistant sidebar (ingress). Read-only, refreshed every 10 s:
 
-- carte des connexions : broker MQTT, pont, passerelle (IP, MAC, sessions locales), relais Delta Dore (sessions, accès internet), appareils X3D ;
-- appareils : état (alarme et zones, position des volets), défauts en cours ;
-- passerelle : modèle, versions, heure, lever et coucher du soleil, mise à jour, protocoles, LED, dates d'arrêt et de démarrage ;
-- réseau de la passerelle : IP, masque, passerelle, DNS, DHCP, accès internet ;
-- statistiques : durée de marche, mémoire, reconnexions, dernier message, mode dégradé, base de la passerelle, zones ;
-- capacités : limites de la passerelle (appareils, pièces, groupes, scénarios, programmes).
+- connection map: MQTT broker, bridge, gateway (IP, MAC, local sessions), Delta Dore relay (sessions, internet access), X3D devices;
+- devices: state (alarm and zones, shutter positions), current faults;
+- gateway: model, versions, time, sunrise and sunset, update, protocols, LED, stop and start dates;
+- gateway network: IP, mask, gateway, DNS, DHCP, internet access;
+- statistics: uptime, memory, reconnections, last message, degraded mode, gateway database, zones;
+- capabilities: gateway limits (devices, rooms, groups, scenarios, schedules).
 
-La page (`/`) et ses données (`/api/view`) ne répondent qu'au proxy ingress de HA, ou avec l'en-tête `X-Tydom-Auth` : les adresses ne sont pas lisibles depuis le réseau sans mot de passe. Les informations de la passerelle sont relues au plus toutes les 5 minutes (lectures locales, sans trafic radio).
-
+The page (`/`) and its data (`/api/view`) answer only to the HA ingress proxy, or with the `X-Tydom-Auth` header: the addresses cannot be read from the network without a password. Gateway information is reread at most every 5 minutes (local reads, no radio traffic).

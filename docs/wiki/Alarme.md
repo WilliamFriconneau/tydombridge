@@ -1,102 +1,102 @@
-# Alarme Tydom
+# Tydom Alarm
 
-## Détection automatique
+## Automatic detection
 
-L'alarme Tydom (TYXAL+) est détectée automatiquement dans la liste des appareils. Aucun identifiant à saisir manuellement.
+The Tydom alarm (TYXAL+) is detected automatically in the device list. No manual identifier entry required.
 
-## Modes HomeKit → Tydom
+## HomeKit → Tydom modes
 
-| Mode HomeKit | Action Tydom |
+| HomeKit mode | Tydom action |
 |-------------|--------------|
-| Désarmé | Désarmement total |
-| Domicile (Stay) | Armement partiel — zones configurées dans "Zones Domicile" |
-| Nuit (Sleep) | Armement partiel — zones configurées dans "Zones Nuit" |
-| Absence (Away) | Armement total — zones configurées dans "Zones Absence" |
+| Disarmed | Full disarm |
+| Home (Stay) | Partial arming — zones configured in "Home Zones" |
+| Night (Sleep) | Partial arming — zones configured in "Night Zones" |
+| Away (Away) | Full arming — zones configured in "Away Zones" |
 
-Si les zones ne sont pas configurées (vide), **toutes les zones** sont armées.
+If zones are not configured (empty), **all zones** are armed.
 
-## Mode Proxy (recommandé)
+## Proxy mode (recommended)
 
-Le mode **Proxy** est la configuration standard :
-- TydomBridge reçoit les commandes HomeKit
-- Les traduit en commandes Tydom (armer zone 1, armer zone 2, etc.)
-- Lit l'état en retour et met à jour HomeKit
+**Proxy** mode is the standard configuration:
+- TydomBridge receives HomeKit commands
+- Translates them into Tydom commands (arm zone 1, arm zone 2, etc.)
+- Reads state back and updates HomeKit
 
-Le mode **Passthrough** (lecture seule) n'envoie pas de commandes à Tydom. Utile pour monitoring uniquement.
+**Passthrough** mode (read-only) sends no commands to Tydom. Useful for monitoring only.
 
-## Forçage et acquittement
+## Forcing and acknowledgment
 
-Le détail, mesuré sur une vraie centrale, est dans [Alarme-Protocole](Alarme-Protocole.md). En résumé :
+Details, measured on a real panel, are in [Alarm protocol](Alarme-Protocole.md). In short:
 
-- chaque commande reçoit une réponse `ACK` ou `DENIED` de la passerelle ; le pont l'attend avant la suite ;
-- un armement refusé (produit en défaut, pile faible, ouverture restée ouverte) est forcé une fois avec `FORCED_ON` ; si c'est encore refusé, le pont acquitte les événements et force une dernière fois ;
-- avec `alarm_force_arm_always`, l'armement part directement en `FORCED_ON` : plus de bip de refus ;
-- si un `FORCED_ON` a servi alors qu'un défaut est présent, le capteur « Mode dégradé » s'allume et l'événement dit « L'alarme s'est armée en forcé », suivi de la cause ;
-- après un déclenchement, ou s'il reste un événement non acquitté, le pont acquitte avant d'armer ;
-- un ordre d'armement venu de HA arme la centrale ; seul `alarm_force_arm: false` permet de laisser un refus en l'état.
+- each command receives an `ACK` or `DENIED` response from the gateway; the bridge waits for it before continuing;
+- a refused arming (product in fault, low battery, opening left open) is forced once with `FORCED_ON`; if still refused, the bridge acknowledges events and forces one last time;
+- with `alarm_force_arm_always`, arming starts directly with `FORCED_ON`: no more refusal beep;
+- if a `FORCED_ON` was used while a fault is present, the "Degraded mode" sensor turns on and the event says "The alarm armed in forced mode", followed by the cause;
+- after a trigger, or if an unacknowledged event remains, the bridge acknowledges before arming;
+- an arming order from HA arms the panel; only `alarm_force_arm: false` leaves a refusal in place.
 
-## Zones et passages entre modes
+## Zones and transitions between modes
 
-Chaque mode HA correspond à une liste de zones (`alarm_zones_home`, `alarm_zones_night`, `alarm_zones_away` ; vide = armement total). Pour passer d'un mode à l'autre, le pont ajoute les zones manquantes (`zoneCmd ON`) puis retire celles en trop (`zoneCmd OFF`), sans jamais tout désarmer :
+Each HA mode corresponds to a list of zones (`alarm_zones_home`, `alarm_zones_night`, `alarm_zones_away`; empty = full arming). To switch from one mode to another, the bridge adds missing zones (`zoneCmd ON`) then removes extra ones (`zoneCmd OFF`), without ever disarming everything:
 
-| De → vers (jour = 1, nuit = 1,2, absent = tout) | Commandes |
+| From → to (day = 1, night = 1,2, away = all) | Commands |
 |---|---|
-| désarmé → jour / nuit | `zoneCmd ON [1]` / `[1, 2]` |
-| jour → nuit | `zoneCmd ON [2]` |
-| nuit → jour | `zoneCmd OFF [2]` |
-| absent → jour / nuit | `zoneCmd OFF [2, 3]` / `[3]` |
-| jour, nuit → absent | `alarmCmd ON` |
-| tout → désarmé | `alarmCmd OFF` |
+| disarmed → day / night | `zoneCmd ON [1]` / `[1, 2]` |
+| day → night | `zoneCmd ON [2]` |
+| night → day | `zoneCmd OFF [2]` |
+| away → day / night | `zoneCmd OFF [2, 3]` / `[3]` |
+| day, night → away | `alarmCmd ON` |
+| all → disarmed | `alarmCmd OFF` |
 
-## Code PIN alarme
+## Alarm PIN code
 
-Le code PIN est le code numérique de l'alarme (4 à 6 chiffres selon le modèle). Ce n'est pas le PIN HomeKit (qui est le code de jumelage du bridge).
+The PIN code is the alarm's numeric code (4 to 6 digits depending on the model). It is not the HomeKit PIN (which is the bridge pairing code).
 
 ```
-PIN alarme = code pour armer/désarmer via télécommande ou digicode
-PIN HomeKit = code de jumelage affiché dans LuCI (~031-45-154)
+Alarm PIN = code to arm/disarm via remote control or keypad
+HomeKit PIN = pairing code shown in LuCI (~031-45-154)
 ```
 
-## Dépannage alarme
+## Alarm troubleshooting
 
-**L'alarme n'apparaît pas dans HomeKit** :
-- Vérifier que l'alarme est bien reconnue : onglet Statut → nombre d'appareils > 0
-- Redémarrer le service après configuration
+**The alarm does not appear in HomeKit**:
+- Check that the alarm is recognized: Status tab → device count > 0
+- Restart the service after configuration
 
-**L'armement échoue** :
-- le journal du pont donne la réponse de la passerelle à chaque commande (`zoneCmd answered DENIED`, `authent=WRONG_PWD` pour un mauvais code) ;
-- vérifier le code d'alarme ;
-- l'événement `arm_failed` et le capteur de défaut disent la cause.
+**Arming fails**:
+- the bridge log gives the gateway response for each command (`zoneCmd answered DENIED`, `authent=WRONG_PWD` for a wrong code);
+- check the alarm code;
+- the `arm_failed` event and the fault sensor give the cause.
 
-**État incorrect** :
-- Les push Tydom (notifications en temps réel) sont supportés et prioritaires sur le polling
-- Vérifier logs : `logread | grep -i "alarm\|tydom"` pour voir les events cdata reçus
+**Incorrect state**:
+- Tydom pushes (real-time notifications) are supported and take priority over polling
+- Check logs: `logread | grep -i "alarm\|tydom"` to see received cdata events
 
-## Référence technique : états Tydom → HA
+## Technical reference: Tydom → HA states
 
-### Mapping alarmMode / alarmState → HA alarm_control_panel
+### AlarmMode / alarmState → HA alarm_control_panel mapping
 
-| Priorité | Condition | HA state |
+| Priority | Condition | HA state |
 |----------|-----------|----------|
-| 1 | `alarmSOS = true` | `triggered` (override tout) |
+| 1 | `alarmSOS = true` | `triggered` (overrides everything) |
 | 2 | `alarmState ∈ {ON, QUIET, ALARM}` | `triggered` |
 | 3 | `alarmState = DELAYED` | `pending` |
 | 4 | `alarmMode ∈ {ON, VACATION, CUSTOM}` | `armed_away` |
 | 5 | `alarmMode ∈ {ZONE, PART, HOME_ARM, NIGHT_ARM}` | `armed_home` |
 | 6 | `alarmMode ∈ {OFF, MAINTENANCE}` | `disarmed` |
 
-> **MAINTENANCE** : l'entité HA passe en `unavailable` (via `availability_topic` per-device). Un sensor `Tydom Mode` affiche la valeur brute envoyée par la box.
+> **MAINTENANCE**: the HA entity goes to `unavailable` (via per-device `availability_topic`). A `Tydom Mode` sensor shows the raw value sent by the box.
 
-### Zone IDs dans les events cdata
+### Zone IDs in cdata events
 
-Les events `marcheZone` envoient des IDs **0-basés** (`{"id": 0}` = zone 1). La config `ALARM_ZONES_HOME/NIGHT` utilise des IDs **1-basés**. Le bridge normalise automatiquement (+1 sur chaque ID d'event).
+`marcheZone` events send **0-based** IDs (`{"id": 0}` = zone 1). The `ALARM_ZONES_HOME/NIGHT` config uses **1-based** IDs. The bridge normalizes automatically (+1 on each event ID).
 
-### Events cdata reçus de Tydom
+### cdata events received from Tydom
 
-| event.name | Effet |
+| event.name | Effect |
 |-----------|-------|
 | `arret` | → disarmed + auto-ACK |
 | `marcheTotale` | → armed_away |
-| `marcheZone` | → armed_home ou armed_night selon zones |
-| `preAlarm` | → pending (délai d'entrée) |
-| `intrusion` | → triggered + watchdog déclenché |
+| `marcheZone` | → armed_home or armed_night depending on zones |
+| `preAlarm` | → pending (entry delay) |
+| `intrusion` | → triggered + watchdog triggered |

@@ -1,56 +1,56 @@
 # MQTT
 
-TydomBridge publie chaque appareil Tydom vers un broker MQTT, avec la découverte automatique de Home Assistant (`homeassistant/<composant>/<préfixe>/<id>/config`). Le préfixe par défaut est `tydombridge`. Un appareil est identifié par `<device_id>_<endpoint_id>`.
+TydomBridge publishes each Tydom device to an MQTT broker, with Home Assistant automatic discovery (`homeassistant/<component>/<prefix>/<id>/config`). The default prefix is `tydombridge`. A device is identified by `<device_id>_<endpoint_id>`.
 
-## Disponibilité
+## Availability
 
-`<préfixe>/status` vaut `online` ou `offline` (message retenu, et testament MQTT). Toutes les entités en dépendent.
+`<prefix>/status` is `online` or `offline` (retained message, and MQTT last will). All entities depend on it.
 
-## Entités dédiées
+## Dedicated entities
 
-| Appareil | Sujets d'état | Sujets de commande |
+| Device | State topics | Command topics |
 |---|---|---|
-| Alarme | `alarm_control_panel/<id>/state`, `…/attributes` | `alarm_control_panel/<id>/set_alarm_state` (`ARM_AWAY`, `ARM_HOME`, `ARM_NIGHT`, `DISARM`) |
-| Boutons d'alarme | | `button/<id>/panic`, `button/<id>/ack`, `button/<id>/maintenance`, `button/<id>/maintenance_end` |
-| Mode dégradé | `binary_sensor/<id>_degraded/state` | |
-| Défaut signalé par la centrale | `sensor/<id>_defect/state` (phrase en clair) | |
-| Zone déclenchée | `binary_sensor/alarm_zone_<n>_triggered/state` | |
-| Volet | `cover/<id>/current_position`, `…/attributes` | `cover/<id>/set_position` (0-100), `cover/<id>/set_positionCmd` (`UP`, `DOWN`, `STOP`) |
-| Lumière | `light/<id>/current_level` | `light/<id>/set_level`, `light/<id>/set_levelCmd` |
-| Prise, interrupteur | `switch/<id>/state` | `switch/<id>/set_state` |
-| Serrure | `lock/<id>/state` | `lock/<id>/set_state` |
+| Alarm | `alarm_control_panel/<id>/state`, `…/attributes` | `alarm_control_panel/<id>/set_alarm_state` (`ARM_AWAY`, `ARM_HOME`, `ARM_NIGHT`, `DISARM`) |
+| Alarm buttons | | `button/<id>/panic`, `button/<id>/ack`, `button/<id>/maintenance`, `button/<id>/maintenance_end` |
+| Degraded mode | `binary_sensor/<id>_degraded/state` | |
+| Fault reported by the panel | `sensor/<id>_defect/state` (plain-text phrase) | |
+| Triggered zone | `binary_sensor/alarm_zone_<n>_triggered/state` | |
+| Shutter | `cover/<id>/current_position`, `…/attributes` | `cover/<id>/set_position` (0-100), `cover/<id>/set_positionCmd` (`UP`, `DOWN`, `STOP`) |
+| Light | `light/<id>/current_level` | `light/<id>/set_level`, `light/<id>/set_levelCmd` |
+| Plug, switch | `switch/<id>/state` | `switch/<id>/set_state` |
+| Lock | `lock/<id>/state` | `lock/<id>/set_state` |
 | Thermostat | `climate/<id>/…` | `set_temperature`, `set_mode`, `set_preset_mode` |
-| Scénario | | `scene/scene_<id>/set` |
-| Réflexe incendie | `fire_reflex/state` | |
-| Pont | | `bridge/refresh/set` (relire la passerelle), `bridge/kill/set` (redémarrer le pont) |
+| Scenario | | `scene/scene_<id>/set` |
+| Fire reflex | `fire_reflex/state` | |
+| Bridge | | `bridge/refresh/set` (reread the gateway), `bridge/kill/set` (restart the bridge) |
 
-Les commandes d'alarme sont reçues en QoS 0, et un message retenu n'est jamais exécuté : rien n'est rejoué au retour du broker.
+Alarm commands are received with QoS 0, and a retained message is never executed: nothing is replayed when the broker reconnects.
 
-## Entités tirées des métadonnées
+## Entities derived from metadata
 
-Depuis la 3.0, chaque point de donnée et chaque commande que la passerelle déclare (`/devices/meta`, `/devices/cmeta`, voir [Tydom-API](Tydom-API.md)) devient une entité rattachée au même appareil HA. On lit et on écrit donc tout ce que la passerelle offre, y compris pour un type d'appareil que le pont ne connaît pas.
+Since 3.0, each data point and each command declared by the gateway (`/devices/meta`, `/devices/cmeta`, see [Tydom-API](Tydom-API.md)) becomes an entity attached to the same HA device. Everything the gateway offers can therefore be read and written, including for a device type the bridge does not know.
 
-| Point déclaré | Entité |
+| Declared point | Entity |
 |---|---|
-| booléen en lecture | `binary_sensor` (classe déduite du nom : pile, autoprotection, fumée, eau, problème) |
-| nombre en lecture | `sensor` (unité convertie : `degC` → °C…) |
-| énumération ou texte en lecture | `sensor` (énumération avec ses valeurs) |
-| booléen en lecture-écriture | `switch` |
-| nombre en lecture-écriture | `number` (bornes et pas de la passerelle) |
-| énumération en lecture-écriture | `select` |
-| énumération en écriture seule | un `button` par valeur (`recFav` FAVORIT1, `localisation` START…) |
-| commande avec le code seul (`ackEventCmd`, `authentCmd`) | `button` |
-| commande avec un petit paramètre numérique (`irvCmd` 1 à 4) | un `button` par valeur, désactivé par défaut |
+| Read boolean | `binary_sensor` (class inferred from name: battery, tamper, smoke, water, problem) |
+| Read number | `sensor` (unit converted: `degC` → °C…) |
+| Read enumeration or text | `sensor` (enumeration with its values) |
+| Read-write boolean | `switch` |
+| Read-write number | `number` (bounds and step from the gateway) |
+| Read-write enumeration | `select` |
+| Write-only enumeration | one `button` per value (`recFav` FAVORIT1, `localisation` START…) |
+| Command with code only (`ackEventCmd`, `authentCmd`) | `button` |
+| Command with a small numeric parameter (`irvCmd` 1 to 4) | one `button` per value, disabled by default |
 
-Sujets : état `<préfixe>/meta/<id>/<point>/state`, commande `<préfixe>/meta/<id>/<clé>/set`. Les entités qui doublent une entité dédiée (position, défauts déjà exposés, état d'alarme) sont créées désactivées.
+Topics: state `<prefix>/meta/<id>/<point>/state`, command `<prefix>/meta/<id>/<key>/set`. Entities that duplicate a dedicated entity (position, already exposed faults, alarm state) are created disabled.
 
-Garde-fous :
+Guardrails:
 
-- jamais exposés : `modeAsso` (association), `kernelDownloadForced` (firmware), `alarmCmd`, `zoneCmd`, `partCmd` (l'armement passe par le panneau d'alarme et sa logique de refus) ; jamais de bouton `MAINTENANCE`, `PANIC`, `TEST` ;
-- chaque valeur est contrôlée contre les métadonnées (valeur d'énumération, bornes) avant d'être envoyée ;
-- pendant une détection de fumée (réflexe incendie), seuls `positionCmd` `UP` / `UP_SLOW` et `position` 100 passent ;
-- commandes en QoS 0, messages retenus ignorés.
+- never exposed: `modeAsso` (pairing), `kernelDownloadForced` (firmware), `alarmCmd`, `zoneCmd`, `partCmd` (arming goes through the alarm panel and its refusal logic); never a `MAINTENANCE`, `PANIC`, `TEST` button;
+- each value is checked against metadata (enumeration value, bounds) before being sent;
+- during smoke detection (fire reflex), only `positionCmd` `UP` / `UP_SLOW` and `position` 100 pass;
+- QoS 0 commands, retained messages ignored.
 
-## Vitesse lente des volets
+## Slow shutter speed
 
-`cover_slow` (`off`, `down`, `all`) remplace `DOWN` par `DOWN_SLOW` (et `UP` par `UP_SLOW` avec `all`), ainsi qu'une position 0 ou 100. `cover_slow_only` limite à certains volets par leur nom. Seuls les déplacements complets peuvent être lents. Sur les volets X3D essayés le 9 novembre 2026, `DOWN_SLOW` est accepté mais ignoré par le moteur : l'option reste à `off` tant qu'un moteur ne l'a pas prouvée.
+`cover_slow` (`off`, `down`, `all`) replaces `DOWN` with `DOWN_SLOW` (and `UP` with `UP_SLOW` with `all`), as well as position 0 or 100. `cover_slow_only` restricts it to certain shutters by name. Only full movements can be slow. On the X3D shutters tested on 9 November 2026, `DOWN_SLOW` is accepted but ignored by the motor: the option stays `off` until a motor proves it.

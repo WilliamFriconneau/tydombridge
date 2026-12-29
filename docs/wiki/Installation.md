@@ -1,71 +1,71 @@
 # Installation
 
-## Prérequis
+## Prerequisites
 
-| Élément | Requis |
-|---------|--------|
-| Router | Architecture **aarch64_cortex-a53** (routeur OpenWrt compatible) |
-| OpenWrt | **23.05+** ou **24.10+** (LuCI JS moderne) |
-| RAM | ≥ 256 MB recommandé |
-| Flash | ~8 MB libres pour le binary |
-| Box Tydom | Delta Dore Tydom 1.0 ou 2.0 (connexion locale ou cloud) |
+| Item | Required |
+|---------|---------|
+| Router | **aarch64_cortex-a53** architecture (compatible OpenWrt router) |
+| OpenWrt | **23.05+** or **24.10+** (modern LuCI JS) |
+| RAM | ≥ 256 MB recommended |
+| Flash | ~8 MB free for the binary |
+| Tydom box | Delta Dore Tydom 1.0 or 2.0 (local or cloud connection) |
 
-> **Note architecture** : le binary est compilé pour musl libc (statique). Il ne fonctionnera pas sur d'autres architectures sans recompilation.
+> **Architecture note**: the binary is compiled for musl libc (static). It will not run on other architectures without recompilation.
 
-## Télécharger l'IPK
+## Download the IPK
 
-Depuis les [Releases GitHub](../../releases/) ou en compilant depuis les sources (voir [Développement](Developpement.md)).
+From the [GitHub Releases](../../releases/) or by building from source (see [Development](Developpement.md)).
 
-Le fichier s'appelle : `tydombridge_X.Y.Z_aarch64_cortex-a53.ipk`
+The file is named: `tydombridge_X.Y.Z_aarch64_cortex-a53.ipk`
 
-## Installer via LuCI
+## Install via LuCI
 
 1. **System → Software → Upload Package**
-2. Sélectionner le fichier `.ipk`
-3. Cliquer sur **Upload & Install**
+2. Select the `.ipk` file
+3. Click **Upload & Install**
 
-L'interface LuCI apparaît automatiquement dans **Services → TydomBridge** après installation.
+The LuCI interface appears automatically under **Services → TydomBridge** after installation.
 
-## Installer en ligne de commande
+## Install from the command line
 
 ```bash
-# Depuis ton PC (adapter l'IP du routeur)
-scp tydombridge_1.0.7_aarch64_cortex-a53.ipk root@<adresse-du-routeur>:/tmp/
+# From your PC (adapt the router IP)
+scp tydombridge_1.0.7_aarch64_cortex-a53.ipk root@<router-address>:/tmp/
 
-# Sur le routeur
+# On the router
 opkg install /tmp/tydombridge_1.0.7_aarch64_cortex-a53.ipk
 ```
 
-Si une ancienne version est déjà installée :
+If an older version is already installed:
 ```bash
 opkg remove tydombridge
 opkg install /tmp/tydombridge_1.0.7_aarch64_cortex-a53.ipk
 ```
 
-## Ce que l'IPK installe
+## What the IPK installs
 
-| Chemin | Description |
+| Path | Description |
 |--------|-------------|
-| `/opt/bin/tydombridge` | Binary principal (statique musl, ~7 MB) |
-| `/etc/init.d/tydombridge` | Script procd (démarrage automatique) |
-| `/etc/config/tydombridge` | Configuration UCI (ne sera jamais écrasée par une mise à jour) |
-| `/usr/share/luci/menu.d/luci-app-tydombridge.json` | Menu LuCI |
-| `/usr/share/rpcd/acl.d/luci-app-tydombridge.json` | Droits LuCI (UCI read/write) |
-| `/www/luci-static/resources/view/tydombridge/tydombridge.js` | Interface LuCI |
-| `/etc/sysupgrade.conf.d/tydombridge` | Sauvegarde automatique lors des mises à jour firmware |
+| `/opt/bin/tydombridge` | Main binary (static musl, ~7 MB) |
+| `/etc/init.d/tydombridge` | procd script (automatic start) |
+| `/etc/config/tydombridge` | UCI configuration (never overwritten by an update) |
+| `/usr/share/luci/menu.d/luci-app-tydombridge.json` | LuCI menu |
+| `/usr/share/rpcd/acl.d/luci-app-tydombridge.json` | LuCI permissions (UCI read/write) |
+| `/www/luci-static/resources/view/tydombridge/tydombridge.js` | LuCI interface |
+| `/etc/sysupgrade.conf.d/tydombridge` | Automatic backup during firmware updates |
 
-## Premier démarrage
+## First start
 
-Après installation, le service démarre automatiquement. Aller dans **Services → TydomBridge** dans LuCI, puis :
+After installation, the service starts automatically. Go to **Services → TydomBridge** in LuCI, then:
 
-1. Onglet **Tydom** : saisir la MAC et le mot de passe
-2. Onglet **HomeKit** : vérifier les bridges (2 par défaut)
-3. Cliquer **Save & Apply**
-4. Onglet **Statut** : vérifier que la connexion Tydom s'établit
+1. **Tydom** tab: enter the MAC and password
+2. **HomeKit** tab: check the bridges (2 by default)
+3. Click **Save & Apply**
+4. **Status** tab: check that the Tydom connection is established
 
-## Ouvrir le port firewall (panneau admin)
+## Open the firewall port (admin panel)
 
-Le panneau d'administration sur le port 8080 est bloqué par défaut par le firewall OpenWrt. Pour y accéder depuis le LAN :
+The administration panel on port 8080 is blocked by default by the OpenWrt firewall. To access it from the LAN:
 
 ```bash
 uci add firewall rule
@@ -77,18 +77,18 @@ uci set firewall.@rule[-1].proto='tcp'
 uci commit firewall && service firewall restart
 ```
 
-Ou via **Network → Firewall → Traffic Rules** dans LuCI.
+Or via **Network → Firewall → Traffic Rules** in LuCI.
 
-## Persistance lors des mises à jour firmware (sysupgrade)
+## Persistence during firmware updates (sysupgrade)
 
-Les données suivantes sont automatiquement sauvegardées lors d'un sysupgrade OpenWrt :
-- `/etc/config/tydombridge` — configuration UCI (identifiants Tydom, bridges, alarme, MQTT)
-- `/etc/tydombridge/` — données de jumelage HomeKit (ne pas supprimer, sinon re-jumelage requis)
+The following data is automatically backed up during an OpenWrt sysupgrade:
+- `/etc/config/tydombridge` — UCI configuration (Tydom credentials, bridges, alarm, MQTT)
+- `/etc/tydombridge/` — HomeKit pairing data (do not delete, otherwise re-pairing is required)
 
-## Désinstaller
+## Uninstall
 
 ```bash
 opkg remove tydombridge
-# Supprimer la config si désiré (attention : perd le jumelage HomeKit)
+# Remove the config if desired (careful: loses HomeKit pairing)
 rm -rf /etc/tydombridge /etc/config/tydombridge
 ```
